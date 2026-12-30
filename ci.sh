@@ -10,6 +10,7 @@ case "$1" in
     ;;
   snyk)
     : "${SNYK_TOKEN:?Configure SNYK_TOKEN first}"
+    env -u SNYK_TOKEN npm ci --ignore-scripts --no-audit --no-fund
     tools=$(mktemp -d)
     env -u SNYK_TOKEN npm install --prefix "$tools" --no-audit --no-fund snyk
     scan() {
@@ -17,7 +18,10 @@ case "$1" in
       shift
       "$tools/node_modules/.bin/snyk" "$@" --json > "reports/$name.json" || rc=$?
       echo "$name exit $rc" | tee -a reports/status.txt
-      if ((rc > 1)); then return 1; fi
+      if ((rc > 1)); then
+        node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.error(JSON.stringify(r.error || r.message || r.code || "See report").slice(0,450))' "reports/$name.json"
+        return 1
+      fi
       node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "reports/$name.json"
     }
     failed=0
